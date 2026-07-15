@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(124, 138, 165, 0.35);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(76, 141, 255, 0.5);
+}
+
+:focus-visible {
+  outline: 2px solid #22f0d8;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  /* Core glass panel used throughout the HUD */
+  .glass-panel {
+    @apply bg-panel/70 backdrop-blur-glass border border-glass shadow-glass rounded-2xl;
+  }
+
+  .glass-panel-solid {
+    @apply bg-panel/90 backdrop-blur-glass border border-glass shadow-glass rounded-2xl;
+  }
+
+  /* HUD scanline sweep — the signature motif, used sparingly on active headers */
+  .hud-scanline {
+    position: relative;
+    overflow: hidden;
+  }
+  .hud-scanline::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(34, 240, 216, 0.06) 45%,
+      rgba(34, 240, 216, 0.14) 50%,
+      rgba(34, 240, 216, 0.06) 55%,
+      transparent 100%
+    );
+    animation: scanline 5s linear infinite;
+    pointer-events: none;
+  }
+
+  .text-gradient-signal {
+    background: linear-gradient(90deg, #4c8dff, #22f0d8);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .kpi-shimmer {
+    background: linear-gradient(
+      90deg,
+      rgba(124, 138, 165, 0.08) 0%,
+      rgba(124, 138, 165, 0.2) 50%,
+      rgba(124, 138, 165, 0.08) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 2.5s linear infinite;
+  }
+
+  .maplibregl-ctrl-attrib {
+    background: rgba(5, 8, 13, 0.6) !important;
+    color: #7c8aa5 !important;
+    backdrop-filter: blur(8px);
+    border-radius: 8px !important;
+  }
+  .maplibregl-ctrl-attrib a {
+    color: #4c8dff !important;
+  }
+  .maplibregl-ctrl-bottom-right {
+    display: none;
+  }
+}
