@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { memo } from 'react';
 import { motion } from 'framer-motion';
 
 interface GlassCardProps {
@@ -13,7 +14,7 @@ interface GlassCardProps {
  * Base glassmorphism surface used across panels, cards, and the AI command
  * center. Keeps blur/border/shadow consistent so the HUD reads as one system.
  */
-export default function GlassCard({ children, className = '', scanline = false, delay = 0, onClick }: GlassCardProps) {
+function GlassCard({ children, className = '', scanline = false, delay = 0, onClick }: GlassCardProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -26,3 +27,5 @@ export default function GlassCard({ children, className = '', scanline = false, 
     </motion.div>
   );
 }
+
+export default memo(GlassCard);

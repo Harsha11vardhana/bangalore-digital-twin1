@@ -6,8 +6,9 @@ import { useTwinStore } from '@/store/useStore';
 const BOOT_STEPS = [
   'Establishing satellite uplink…',
   'Loading city topology…',
-  'Calibrating sensor network…',
-  'Syncing AI insight models…',
+  'Initializing deterministic simulation engine…',
+  'Calibrating cross-domain dependency graph…',
+  'Bringing planner/executor online…',
   'Rendering digital twin…',
 ];
 

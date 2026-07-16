@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { LayerId, TimeOfDay, ChatMessage } from '@/types';
+import type { LayerId, ChatMessage } from '@/types';
 import { DEFAULT_LAYERS, BANGALORE_CENTER } from '@/data/mockData';
 
 export interface FlyToTarget {
@@ -9,17 +9,16 @@ export interface FlyToTarget {
   bearing?: number;
 }
 
+/**
+ * UI-only state: panel visibility, camera target, layer toggles, chat log,
+ * selection. Simulated city state (traffic/weather/power/etc.) lives in
+ * useSimulationStore — this store never computes or stores metrics itself.
+ */
 interface TwinState {
-  // Layers
+  // Layers (user-controlled visibility, independent of simulation values)
   layers: Record<LayerId, boolean>;
   toggleLayer: (id: LayerId) => void;
   setLayer: (id: LayerId, value: boolean) => void;
-
-  // Timeline
-  timeOfDay: TimeOfDay;
-  setTimeOfDay: (t: TimeOfDay) => void;
-  timelineIndex: number; // 0-3
-  setTimelineIndex: (i: number) => void;
 
   // Camera / map
   flyToTarget: FlyToTarget | null;
@@ -54,9 +53,7 @@ interface TwinState {
   setBooting: (v: boolean) => void;
 }
 
-const TIME_SEQUENCE: TimeOfDay[] = ['morning', 'afternoon', 'evening', 'night'];
-
-export const useTwinStore = create<TwinState>((set, get) => ({
+export const useTwinStore = create<TwinState>((set) => ({
   layers: DEFAULT_LAYERS.reduce((acc, l) => {
     acc[l.id] = l.enabled;
     return acc;
@@ -65,11 +62,6 @@ export const useTwinStore = create<TwinState>((set, get) => ({
     set((state) => ({ layers: { ...state.layers, [id]: !state.layers[id] } })),
   setLayer: (id, value) =>
     set((state) => ({ layers: { ...state.layers, [id]: value } })),
-
-  timeOfDay: 'afternoon',
-  setTimeOfDay: (t) => set({ timeOfDay: t, timelineIndex: TIME_SEQUENCE.indexOf(t) }),
-  timelineIndex: 1,
-  setTimelineIndex: (i) => set({ timelineIndex: i, timeOfDay: TIME_SEQUENCE[i] }),
 
   flyToTarget: { center: BANGALORE_CENTER, zoom: 11.5, pitch: 45, bearing: 0 },
   flyTo: (target) => set({ flyToTarget: target }),
@@ -97,5 +89,3 @@ export const useTwinStore = create<TwinState>((set, get) => ({
   isBooting: true,
   setBooting: (v) => set({ isBooting: v }),
 }));
-
-export { TIME_SEQUENCE };

@@ -79,6 +79,8 @@ export interface ChatMessage {
   content: string;
   timestamp: number;
   flyTo?: { center: [number, number]; zoom: number };
+  planSteps?: string[];
+  layersActivated?: string[];
 }
 
 export interface SamplePrompt {

@@ -1,8 +1,11 @@
-import { useMemo, useRef, useState, useEffect } from 'react';
+import { useMemo, useRef, useState, useEffect, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Send, X, ChevronDown } from 'lucide-react';
+import { Sparkles, Send, X, ChevronDown, Cpu } from 'lucide-react';
 import { useTwinStore } from '@/store/useStore';
-import { generateAICards, SAMPLE_PROMPTS, DISTRICTS, POINTS_OF_INTEREST } from '@/data/mockData';
+import { useSimulationStore } from '@/store/useSimulationStore';
+import { SAMPLE_PROMPTS } from '@/data/mockData';
+import { selectAICards } from '@/sim/selectors';
+import { planAndExecute, type PlanStep } from '@/sim/planner';
 import { resolveIcon } from '@/utils/icons';
 import type { ChatMessage, AICard as AICardType } from '@/types';
 
@@ -23,13 +26,15 @@ function AICardItem({ card, delay }: { card: AICardType; delay: number }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay, ease: [0.22, 1, 0.36, 1] }}
       whileHover={{ scale: 1.015 }}
-      className={`glass-panel px-3.5 py-3 border ${accent.border} flex flex-col gap-1.5 shrink-0 w-[210px]`}
+      className={`glass-panel px-3.5 py-3 border ${accent.border} flex flex-col gap-1.5 shrink-0 w-[220px]`}
     >
       <div className="flex items-center justify-between">
         <div className={`w-7 h-7 rounded-lg ${accent.bg} flex items-center justify-center`}>
           <Icon size={14} className={accent.text} />
         </div>
-        <span className="text-[10px] font-mono text-ink-faint">{card.updatedAgo}</span>
+        <span className="flex items-center gap-1 text-[10px] font-mono text-alert-green">
+          <span className="w-1 h-1 rounded-full bg-alert-green animate-pulse" /> {card.updatedAgo}
+        </span>
       </div>
       <p className="text-[13px] font-medium text-ink-primary leading-tight">{card.title}</p>
       <p className="text-[11px] text-ink-muted leading-snug line-clamp-2">{card.summary}</p>
@@ -41,101 +46,94 @@ function AICardItem({ card, delay }: { card: AICardType; delay: number }) {
   );
 }
 
-function simulateAssistantReply(prompt: string): { text: string; flyTo?: { center: [number, number]; zoom: number } } {
-  const lower = prompt.toLowerCase();
-
-  const matchedDistrict = DISTRICTS.find((d) => lower.includes(d.name.toLowerCase()));
-  const matchedPOI = POINTS_OF_INTEREST.find((p) => lower.includes(p.name.toLowerCase().split(' ')[0].toLowerCase()));
-
-  if (lower.includes('traffic')) {
-    const target = matchedDistrict ?? DISTRICTS[0];
-    return {
-      text: `Pulling live traffic simulation near ${target.name}. Current conditions show moderate-to-heavy congestion on primary arterial roads, with average speeds around 18–26 km/h. I've enabled the Traffic layer and centered the map there.`,
-      flyTo: { center: target.center, zoom: 14 },
-    };
-  }
-  if (lower.includes('fly to') || lower.includes('electronic city') || lower.includes('go to')) {
-    const target = matchedDistrict ?? DISTRICTS.find((d) => d.id === 'electronic-city')!;
-    return {
-      text: `Flying to ${target.name}. This zone has an estimated population of ${target.population.toLocaleString('en-IN')} and a current AQI of ${target.aqi}.`,
-      flyTo: { center: target.center, zoom: 14.5 },
-    };
-  }
-  if (lower.includes('metro')) {
-    return {
-      text: `Highlighting Namma Metro lines and stations across the network. Purple and Green lines are shown with live station markers.`,
-      flyTo: { center: [77.5905, 12.9794], zoom: 12.5 },
-    };
-  }
-  if (lower.includes('flood')) {
-    return {
-      text: `Showing flood-prone zones based on historical waterlogging patterns. Silk Board, Baiyappanahalli, and Hebbal show the highest simulated risk this monsoon season.`,
-      flyTo: { center: [77.6229, 12.9172], zoom: 12 },
-    };
-  }
-  if (lower.includes('hospital')) {
-    const target = matchedDistrict ?? DISTRICTS[0];
-    return {
-      text: `Displaying hospitals near ${target.name}. The nearest major facilities are highlighted on the map with red markers.`,
-      flyTo: { center: target.center, zoom: 13.5 },
-    };
-  }
-  if (matchedPOI) {
-    return {
-      text: `Here's ${matchedPOI.name}. Flying there now.`,
-      flyTo: { center: matchedPOI.coordinates, zoom: 15 },
-    };
-  }
-
-  return {
-    text: `I've simulated a response for "${prompt}". Try asking about traffic, flooding, metro stations, hospitals, or a specific district to see the map react.`,
-  };
+function PlanTrace({ steps, thinking }: { steps: PlanStep[]; thinking: boolean }) {
+  return (
+    <div className="self-start max-w-[92%] px-3 py-2.5 rounded-2xl bg-white/[0.03] border border-glass rounded-bl-sm flex flex-col gap-1.5">
+      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-pulse-cyan mb-0.5">
+        <Cpu size={11} />
+        Planner / Executor
+      </div>
+      {steps.map((step, i) => (
+        <motion.div
+          key={step.id}
+          initial={{ opacity: 0, x: -6 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: i * 0.18 }}
+          className="flex items-start gap-1.5 text-[11px] text-ink-muted font-mono leading-snug"
+        >
+          <span className="text-pulse-cyan shrink-0">›</span>
+          {step.label}
+        </motion.div>
+      ))}
+      {thinking && (
+        <div className="flex items-center gap-1.5 pt-0.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-pulse-cyan animate-bounce" style={{ animationDelay: '0ms' }} />
+          <span className="w-1.5 h-1.5 rounded-full bg-pulse-cyan animate-bounce" style={{ animationDelay: '120ms' }} />
+          <span className="w-1.5 h-1.5 rounded-full bg-pulse-cyan animate-bounce" style={{ animationDelay: '240ms' }} />
+        </div>
+      )}
+    </div>
+  );
 }
 
-export default function AIPanel() {
+function AIPanel() {
   const { aiPanelOpen, toggleAIPanel, chatMessages, addChatMessage, flyTo, setLayer, setHighlightMetro } =
     useTwinStore();
+  const snapshot = useSimulationStore((s) => s.snapshot);
   const [input, setInput] = useState('');
+  const [pendingSteps, setPendingSteps] = useState<PlanStep[] | null>(null);
   const [isThinking, setIsThinking] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const cards = useMemo(generateAICards, []);
+  const cards = useMemo(() => selectAICards(snapshot), [snapshot]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [chatMessages, isThinking]);
+  }, [chatMessages, isThinking, pendingSteps]);
 
   const handleSend = (text: string) => {
     if (!text.trim()) return;
     const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: 'user', content: text, timestamp: Date.now() };
     addChatMessage(userMsg);
     setInput('');
-    setIsThinking(true);
     setShowChat(true);
 
-    const lower = text.toLowerCase();
-    if (lower.includes('traffic')) setLayer('traffic', true);
-    if (lower.includes('metro')) {
-      setLayer('metro', true);
-      setHighlightMetro(true);
-      setTimeout(() => setHighlightMetro(false), 3500);
-    }
-    if (lower.includes('flood')) setLayer('floodRisk', true);
-    if (lower.includes('hospital')) setLayer('hospitals', true);
+    // Plan against the simulation snapshot at the moment the query was asked.
+    const result = planAndExecute(text, snapshot);
+    setPendingSteps([]);
+    setIsThinking(true);
 
+    // Reveal plan steps sequentially, then execute (toggle layers/camera) and
+    // append the synthesized response — gives the reasoning trace a visible
+    // "thinking" cadence instead of an instant canned reply.
+    result.planSteps.forEach((step, i) => {
+      setTimeout(() => {
+        setPendingSteps((prev) => (prev ? [...prev, step] : [step]));
+      }, i * 260);
+    });
+
+    const totalDelay = result.planSteps.length * 260 + 350;
     setTimeout(() => {
-      const reply = simulateAssistantReply(text);
+      result.layers.forEach((layerId) => setLayer(layerId, true));
+      if (result.highlightMetro) {
+        setHighlightMetro(true);
+        setTimeout(() => setHighlightMetro(false), 3500);
+      }
+      if (result.flyTo) flyTo(result.flyTo);
+
       const assistantMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
-        content: reply.text,
+        content: result.response,
         timestamp: Date.now(),
-        flyTo: reply.flyTo,
+        flyTo: result.flyTo,
+        planSteps: result.planSteps.map((s) => s.label),
+        layersActivated: result.layers,
       };
       addChatMessage(assistantMsg);
-      if (reply.flyTo) flyTo(reply.flyTo);
       setIsThinking(false);
-    }, 900 + Math.random() * 500);
+      setPendingSteps(null);
+    }, totalDelay);
   };
 
   if (!aiPanelOpen) {
@@ -155,8 +153,8 @@ export default function AIPanel() {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="pointer-events-auto glass-panel-solid hud-scanline w-[380px] flex flex-col overflow-hidden"
-      style={{ maxHeight: showChat ? '520px' : 'auto' }}
+      className="pointer-events-auto glass-panel-solid hud-scanline w-[400px] flex flex-col overflow-hidden"
+      style={{ maxHeight: showChat ? '540px' : 'auto' }}
     >
       <div className="px-4 py-3 flex items-center gap-2 border-b border-glass">
         <div className="relative w-6 h-6 rounded-lg bg-pulse-cyan/15 flex items-center justify-center">
@@ -165,7 +163,7 @@ export default function AIPanel() {
         </div>
         <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-primary">AI Command Center</h2>
         <span className="ml-auto text-[10px] font-mono text-alert-green flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-alert-green" /> ONLINE
+          <span className="w-1.5 h-1.5 rounded-full bg-alert-green animate-pulse" /> REASONING LIVE
         </span>
         <button onClick={toggleAIPanel} className="ml-1 text-ink-muted hover:text-ink-primary transition-colors">
           <X size={15} />
@@ -185,14 +183,14 @@ export default function AIPanel() {
           <motion.div
             ref={scrollRef}
             initial={{ height: 0 }}
-            animate={{ height: 320 }}
+            animate={{ height: 340 }}
             exit={{ height: 0 }}
             className="overflow-y-auto px-4 py-3 flex flex-col gap-2.5"
           >
             {chatMessages.map((m) => (
               <div
                 key={m.id}
-                className={`max-w-[85%] px-3 py-2 rounded-2xl text-[13px] leading-snug ${
+                className={`max-w-[88%] px-3 py-2 rounded-2xl text-[13px] leading-snug ${
                   m.role === 'user'
                     ? 'bg-signal-blue/20 text-ink-primary self-end rounded-br-sm'
                     : 'bg-white/[0.04] text-ink-primary self-start rounded-bl-sm border border-glass'
@@ -201,13 +199,7 @@ export default function AIPanel() {
                 {m.content}
               </div>
             ))}
-            {isThinking && (
-              <div className="self-start flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-white/[0.04] border border-glass">
-                <span className="w-1.5 h-1.5 rounded-full bg-pulse-cyan animate-bounce" style={{ animationDelay: '0ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-pulse-cyan animate-bounce" style={{ animationDelay: '120ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-pulse-cyan animate-bounce" style={{ animationDelay: '240ms' }} />
-              </div>
-            )}
+            {pendingSteps && <PlanTrace steps={pendingSteps} thinking={isThinking} />}
           </motion.div>
         )}
       </AnimatePresence>
@@ -251,3 +243,5 @@ export default function AIPanel() {
     </motion.div>
   );
 }
+
+export default memo(AIPanel);

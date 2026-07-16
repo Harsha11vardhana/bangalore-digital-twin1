@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronsLeft, ChevronsRight, Layers } from 'lucide-react';
 import { useTwinStore } from '@/store/useStore';
@@ -12,7 +13,7 @@ const CATEGORY_LABELS: Record<LayerConfig['category'], string> = {
   intelligence: 'Intelligence',
 };
 
-export default function LayersSidebar() {
+function LayersSidebar() {
   const { layers, toggleLayer, sidebarOpen, toggleSidebar } = useTwinStore();
 
   const grouped = DEFAULT_LAYERS.reduce<Record<string, LayerConfig[]>>((acc, layer) => {
@@ -100,3 +101,5 @@ export default function LayersSidebar() {
     </div>
   );
 }
+
+export default memo(LayersSidebar);

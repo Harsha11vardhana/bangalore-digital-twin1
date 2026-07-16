@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { motion } from 'framer-motion';
 import { Box, LocateFixed, Plane } from 'lucide-react';
 import { useTwinStore } from '@/store/useStore';
@@ -27,7 +28,7 @@ function FAB({ icon: Icon, label, active, onClick }: FABProps) {
   );
 }
 
-export default function FloatingActions() {
+function FloatingActions() {
   const { is3D, toggle3D, flyTo, flyToTarget } = useTwinStore();
 
   const recenter = () => flyTo({ center: BANGALORE_CENTER, zoom: 11.5, pitch: 45, bearing: 0 });
@@ -49,3 +50,5 @@ export default function FloatingActions() {
     </div>
   );
 }
+
+export default memo(FloatingActions);

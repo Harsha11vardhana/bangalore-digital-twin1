@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, memo } from 'react';
 import { motion } from 'framer-motion';
 import { Search, MapPin, Radio } from 'lucide-react';
 import { useTwinStore } from '@/store/useStore';
-import { DISTRICTS, POINTS_OF_INTEREST, BANGALORE_CENTER } from '@/data/mockData';
+import { DISTRICT_PROFILES, POINTS_OF_INTEREST, BANGALORE_CENTER } from '@/data/mockData';
 
-export default function SearchBar() {
+function SearchBar() {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const flyTo = useTwinStore((s) => s.flyTo);
@@ -13,7 +13,7 @@ export default function SearchBar() {
   const results =
     query.length > 0
       ? [
-          ...DISTRICTS.filter((d) => d.name.toLowerCase().includes(query.toLowerCase())).map((d) => ({
+          ...DISTRICT_PROFILES.filter((d) => d.name.toLowerCase().includes(query.toLowerCase())).map((d) => ({
             id: d.id,
             name: d.name,
             sub: 'District',
@@ -81,7 +81,7 @@ export default function SearchBar() {
   );
 }
 
-export function CoordinateReadout() {
+function CoordinateReadoutBase() {
   const flyToTarget = useTwinStore((s) => s.flyToTarget);
   const center = flyToTarget?.center ?? BANGALORE_CENTER;
   return (
@@ -96,3 +96,6 @@ export function CoordinateReadout() {
     </div>
   );
 }
+
+export const CoordinateReadout = memo(CoordinateReadoutBase);
+export default memo(SearchBar);

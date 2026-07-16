@@ -2,20 +2,14 @@ import { useMemo, useRef, useCallback, useEffect } from 'react';
 import Map, { NavigationControl, type MapRef } from 'react-map-gl/maplibre';
 import { MapboxOverlay } from '@deck.gl/mapbox';
 import { useControl } from 'react-map-gl/maplibre';
-import { PathLayer, ScatterplotLayer, IconLayer } from '@deck.gl/layers';
+import { PathLayer, ScatterplotLayer } from '@deck.gl/layers';
 import { HeatmapLayer } from '@deck.gl/aggregation-layers';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { useTwinStore } from '@/store/useStore';
-import {
-  BANGALORE_CENTER,
-  POINTS_OF_INTEREST,
-  METRO_LINES,
-  generatePollutionHeatmap,
-  generatePopulationHeatmap,
-  generateFloodRiskZones,
-  generateTrafficSegments,
-} from '@/data/mockData';
+import { useSimulationStore } from '@/store/useSimulationStore';
+import { BANGALORE_CENTER, POINTS_OF_INTEREST, METRO_LINES } from '@/data/mockData';
+import { selectPollutionHeatmap, selectPopulationHeatmap, selectFloodRiskHeatmap, selectTrafficSegments } from '@/sim/selectors';
 
 // Free, no-API-key vector style with 3D building support
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
@@ -37,6 +31,12 @@ const CONGESTION_COLOR: Record<string, [number, number, number]> = {
   jammed: [255, 84, 112],
 };
 
+const EMERGENCY_COLOR: Record<string, [number, number, number]> = {
+  low: [62, 224, 131],
+  medium: [255, 180, 84],
+  high: [255, 84, 112],
+};
+
 function DeckGLOverlay(props: ConstructorParameters<typeof MapboxOverlay>[0]) {
   const overlay = useControl<MapboxOverlay>(() => new MapboxOverlay(props));
   overlay.setProps(props);
@@ -45,12 +45,13 @@ function DeckGLOverlay(props: ConstructorParameters<typeof MapboxOverlay>[0]) {
 
 export default function MapView() {
   const mapRef = useRef<MapRef | null>(null);
-  const { layers, flyToTarget, timeOfDay, setSelectedDistrict, highlightMetro } = useTwinStore();
+  const { layers, flyToTarget, setSelectedDistrict, highlightMetro } = useTwinStore();
+  const snapshot = useSimulationStore((s) => s.snapshot);
 
-  const pollutionData = useMemo(() => generatePollutionHeatmap(), []);
-  const populationData = useMemo(() => generatePopulationHeatmap(), []);
-  const floodData = useMemo(() => generateFloodRiskZones(), []);
-  const trafficData = useMemo(() => generateTrafficSegments(timeOfDay), [timeOfDay]);
+  const pollutionData = useMemo(() => selectPollutionHeatmap(snapshot), [snapshot]);
+  const populationData = useMemo(() => selectPopulationHeatmap(snapshot), [snapshot]);
+  const floodData = useMemo(() => selectFloodRiskHeatmap(snapshot), [snapshot]);
+  const trafficData = useMemo(() => selectTrafficSegments(snapshot), [snapshot]);
 
   useEffect(() => {
     if (!flyToTarget || !mapRef.current) return;
@@ -216,19 +217,9 @@ export default function MapView() {
 
     if (layers.construction) {
       result.push(
-        new IconLayer({
-          id: 'construction',
-          data: POINTS_OF_INTEREST.filter((p) => p.category === 'construction'),
-          getPosition: (d: any) => d.coordinates,
-          getIcon: () => ({ url: '', width: 1, height: 1 }),
-          getSize: 0,
-          visible: false,
-        })
-      );
-      result.push(
         new ScatterplotLayer({
           id: 'construction-points',
-          data: POINTS_OF_INTEREST.filter((p) => p.category === 'construction'),
+          data: snapshot.constructionProjects,
           getPosition: (d: any) => d.coordinates,
           getFillColor: CATEGORY_COLOR.construction,
           getRadius: 85,
@@ -236,6 +227,25 @@ export default function MapView() {
           stroked: true,
           getLineColor: [5, 8, 13, 255],
           lineWidthMinPixels: 1.5,
+          pickable: true,
+        })
+      );
+    }
+
+    // Live emergency markers — always visible as part of mission-control awareness,
+    // pulsing via radius driven straight off the simulation snapshot.
+    if (layers.aiInsights && snapshot.emergencies.length > 0) {
+      result.push(
+        new ScatterplotLayer({
+          id: 'emergencies',
+          data: snapshot.emergencies,
+          getPosition: (d: any) => d.coordinates,
+          getFillColor: (d: any) => EMERGENCY_COLOR[d.severity],
+          getRadius: (d: any) => (d.severity === 'high' ? 160 : d.severity === 'medium' ? 120 : 90),
+          radiusMinPixels: 8,
+          stroked: true,
+          getLineColor: [232, 240, 255, 255],
+          lineWidthMinPixels: 2,
           pickable: true,
         })
       );
@@ -255,7 +265,7 @@ export default function MapView() {
     );
 
     return result;
-  }, [layers, pollutionData, populationData, floodData, trafficData, highlightMetro]);
+  }, [layers, pollutionData, populationData, floodData, trafficData, highlightMetro, snapshot]);
 
   const onMapClick = useCallback(() => {
     setSelectedDistrict(null);

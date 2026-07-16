@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, memo } from 'react';
 import { motion } from 'framer-motion';
 import { ResponsiveContainer, LineChart, Line } from 'recharts';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
@@ -33,7 +33,7 @@ const statusColor: Record<KPIData['status'], string> = {
   critical: '#FF5470',
 };
 
-export default function KPICard({ data, delay = 0 }: KPICardProps) {
+function KPICard({ data, delay = 0 }: KPICardProps) {
   const animatedValue = useCountUp(data.value);
   const isPositive = data.delta >= 0;
   const displayValue =
@@ -82,3 +82,5 @@ export default function KPICard({ data, delay = 0 }: KPICardProps) {
     </motion.div>
   );
 }
+
+export default memo(KPICard);
